@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.20)
+project(mlkem_gpu LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(MLKEM_SANITIZE "Build with address and undefined-behaviour sanitizers" OFF)
+
+add_library(mlkem src/ntt.cpp)
+target_include_directories(mlkem PUBLIC include)
+target_compile_features(mlkem PUBLIC cxx_std_20)
+if(NOT MSVC)
+  target_compile_options(mlkem PRIVATE -Wall -Wextra -Wpedantic)
+  if(MLKEM_SANITIZE)
+    target_compile_options(mlkem PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all)
+    target_link_options(mlkem PUBLIC -fsanitize=address,undefined)
+  endif()
+endif()
+
+enable_testing()
+add_executable(test_ntt tests/test_ntt.cpp)
+target_link_libraries(test_ntt PRIVATE mlkem)
+foreach(t reduce forward inverse multiply product)
+  add_test(NAME ntt.${t} COMMAND test_ntt ${t} ${CMAKE_SOURCE_DIR}/tests/vectors/ntt.txt)
+endforeach()
+
+find_package(Python3 3.10 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  add_test(NAME reference.nist COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/check_reference.py)
+endif()
