@@ -1,0 +1,10 @@
+#!/bin/bash
+#PBS -N mlkem_gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Submit from the repository root. If the compute node has no internet, load a CUDA module first or
+# run tools/run_gpu.sh once on a node that has it, so .tools is filled.
+set -euo pipefail
+cd "$PBS_O_WORKDIR"
+tools/run_gpu.sh 262144

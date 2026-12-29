@@ -1,33 +1,73 @@
 # mlkem-gpu
 
-ML-KEM (FIPS 203) in C++, then CUDA. ML-KEM is the NIST key-exchange standard designed to hold up
-against quantum computers. The goal is a GPU version that is easy to read and measured honestly
-against NVIDIA cuPQC on the same card.
+ML-KEM for NVIDIA GPUs, in C++ and CUDA. ML-KEM ([FIPS 203](https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.203.pdf))
+is the NIST standard for agreeing on a secret key in a way that a quantum computer shouldn't be able to
+break. This code runs a whole batch of key exchanges at once, one per GPU thread.
 
-**This is a learning project. Don't use it to protect real data.**
+The CPU and GPU versions are compiled from the same headers, so the functions that pass NIST's tests on
+the CPU are the ones the GPU runs. [docs/writeup.md](docs/writeup.md) explains the design and a timing
+leak that the compiler added by itself.
 
-## Status
+**Research code. Don't use it to protect real data.** It hasn't been audited, and nothing here protects
+against another program sharing the GPU.
 
-| Part | State |
+## What has been checked
+
+| Check | Result |
 |---|---|
-| Python reference | passes all 240 NIST ACVP cases in `tests/vectors` |
-| C++ NTT | in progress, see [docs/01-ntt.md](docs/01-ntt.md) |
-| C++ ML-KEM on the CPU | not started |
-| CUDA version | not started |
-| Benchmarks against cuPQC and a CPU library | not started |
+| 240 NIST ACVP cases, all three parameter sets, on the CPU | pass |
+| The same 240 cases on an independent Python version | pass |
+| Same seeds give the same bytes as liboqs | pass |
+| No branch or memory index depends on a secret (Valgrind, GCC 13 and Clang 18, -O1 to -O3) | pass |
+| Address and undefined-behaviour sanitizers | pass |
+| GPU build compiles for sm_80, sm_89 and sm_90 | yes |
+| NIST cases and random batches on a real GPU | **not run yet** |
+| GPU speed | **not measured yet** |
 
-## Build and test
+## Run it
 
-Needs a C++20 compiler, CMake 3.20 and Python 3.10. On Windows, use WSL2.
+On a machine with an NVIDIA GPU (Linux, or WSL2 on Windows):
 
 ```bash
-cmake -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
+tools/run_gpu.sh                 # build, test, benchmark, draw the figures
+WITH_CUPQC=1 tools/run_gpu.sh    # also compare with NVIDIA's cuPQC library
 ```
 
-Add `-DMLKEM_SANITIZE=ON` to the first command to catch overflows and out-of-range indexing.
+You need a C++17 compiler, Python 3.10 with pip, and driver 580 or newer. The script fetches CMake and the
+CUDA compiler into `.tools` if you don't have them. Results land in `results/<date>/report.md`.
+
+Without a GPU you still get the CPU version and its tests:
+
+```bash
+cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
+```
+
+If CMake finds [liboqs](https://github.com/open-quantum-safe/liboqs), `bench_cpu` times that too.
+
+## Use it
+
+```cpp
+#include "mlkem/gpu.hpp"
+using namespace mlkem;
+
+gpu::keygen(ParamSet::k768, gpu::Layout::packed, n, d, z, ek, dk);  // d, z: 32 random bytes per item
+gpu::encaps(ParamSet::k768, gpu::Layout::packed, n, ek, m, ct, secret);  // m: 32 random bytes per item
+gpu::decaps(ParamSet::k768, gpu::Layout::packed, n, dk, ct, secret);
+```
+
+All pointers are device memory. You supply the randomness, and it has to come from a cryptographic
+generator. `examples/key_exchange.cu` is a complete program. Before using a key that came from someone
+else, call `check_ek`; the batch functions don't.
+
+## Layout
+
+| Path | What's in it |
+|---|---|
+| `include/mlkem/` | the algorithm: `keccak.hpp`, `ntt.hpp`, `encode.hpp`, `kem.hpp`, and the batch interfaces |
+| `src/gpu.cu` | the CUDA kernels |
+| `reference/mlkem_ref.py` | plain Python version, for reading beside the standard |
+| `tests/`, `bench/`, `examples/` | |
+| `tools/run_gpu.sh`, `jobs/run_gpu.pbs` | one-command run, and the same for a PBS cluster |
 
 The four JSON files in `tests/vectors` come from NIST's
-[ACVP-Server](https://github.com/usnistgov/ACVP-Server) repository. `ntt.txt` is made by
-`tests/make_ntt_vectors.py`.
+[ACVP-Server](https://github.com/usnistgov/ACVP-Server).
