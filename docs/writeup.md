@@ -72,8 +72,8 @@ This covers the CPU build only. Nobody has checked the GPU machine code this way
 `packed` keeps each key in one piece, the way it arrives over a network. `interleaved` stores word 0 of
 every item, then word 1 of every item, so neighbouring threads read neighbouring addresses. Interleaving
 is the usual advice for GPUs. But here each input word is read only a few times and most of the work is
-hashing in registers, so the gain is small: 3 to 12% for ML-KEM-768 at 65,536 items on an RTX 4050 Laptop
-GPU. Below about 1,000 items it makes no clear difference.
+hashing in registers, so the gain is small. For ML-KEM-768 at 65,536 items on an RTX 4050 Laptop GPU,
+interleaving was between 3% slower and 15% faster over two runs.
 
 ## What the benchmark measures
 

@@ -30,17 +30,20 @@ ML-KEM-768 on an RTX 4050 Laptop GPU, in operations per second, 65,536 at a time
 
 | | keygen | encaps | decaps |
 |---|---|---|---|
-| This code, data already on the GPU | 4.57 M | 4.08 M | 3.15 M |
-| This code, including PCIe copies | 1.51 M | 2.00 M | 1.43 M |
-| NVIDIA cuPQC 0.6.1, default settings, data already on the GPU | 2.05 M | 1.72 M | 1.62 M |
+| This code, data already on the GPU | 3.31 M | 2.88 M | 2.16 M |
+| NVIDIA cuPQC 0.6.1 at its fastest block size, data already on the GPU | 1.86 M | 1.47 M | 1.29 M |
+| This code, including PCIe copies | 1.55 M | 1.80 M | 1.31 M |
 
-![throughput](docs/rtx4050/throughput.png)
+![throughput](docs/rtx4050/block_sizes/throughput.png)
 
-The lead is only for large batches. cuPQC puts 128 threads on each operation, so it's faster up to about
-1,000 at a time. For a single key generation it takes 0.10 ms and this code takes 0.62 ms.
+That makes this code 1.7 to 2.0 times as fast as cuPQC at this batch size. cuPQC was tried with 32, 64,
+128 and 256 threads per operation, and 32 won here. The lead is only for large batches: at 1,024 items
+cuPQC is ahead, and for a single key generation it takes 0.11 ms against 0.55 ms.
 
-These numbers come from one laptop, with cuPQC at its default block size only. `tools/compare_cupqc.sh`
-tries its other block sizes. All the measurements are in [docs/rtx4050](docs/rtx4050/report.md).
+It's one laptop, and its speed drifts. An [earlier run](docs/rtx4050/report.md) on the same day was
+faster for both libraries (4.57 M key generations per second here, 2.05 M for cuPQC at its default of 128
+threads). The two programs ran one after the other in each run. Everything measured in the later run is in
+[docs/rtx4050/block_sizes](docs/rtx4050/block_sizes/report.md), and `tools/compare_cupqc.sh` repeats it.
 
 ## Run it
 

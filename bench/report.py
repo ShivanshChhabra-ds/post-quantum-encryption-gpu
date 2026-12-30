@@ -13,7 +13,7 @@ OPS = ("keygen", "encaps", "decaps")
 INK, MUTED, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
 NAMES = {("this_gpu", "packed"): "this repo, packed", ("this_gpu", "interleaved"): "this repo, interleaved",
-         ("this_gpu", "packed+copy"): "this repo, with PCIe copies", ("cupqc", "default"): "cuPQC"}
+         ("this_gpu", "packed+copy"): "this repo, with PCIe copies", ("cupqc", "best"): "cuPQC, its fastest block size"}
 
 
 def rows(name):
@@ -67,8 +67,11 @@ if gpu:
     for ax, op in zip(axes, OPS):
         style(ax)
         for color, (key, label) in zip(COLORS, NAMES.items()):
-            pts = [(int(r["batch"]), float(r["ops_per_s"])) for r in gpu
-                   if (r["impl"], r["variant"]) == key and r["op"] == op and r["set"] == "768"]
+            fastest = {}
+            for r in gpu:
+                if r["impl"] == key[0] and key[1] in (r["variant"], "best") and r["op"] == op and r["set"] == "768":
+                    fastest[int(r["batch"])] = max(fastest.get(int(r["batch"]), 0), float(r["ops_per_s"]))
+            pts = list(fastest.items())
             if pts:
                 ax.plot(*zip(*sorted(pts)), color=color, linewidth=2, marker="o", markersize=6,
                         markeredgecolor=SURFACE, label=label)
