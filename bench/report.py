@@ -25,8 +25,9 @@ def stages(name):
     path = OUT / name
     if not path.exists():
         return []
-    lines = [ln.split(",") for ln in path.read_text().splitlines() if ln.startswith("stage,")]
-    return [(r[2], float(r[3]), dict(zip(OPS, map(int, r[4:7])))) for r in lines]
+    # A stage name can contain a comma, so take the four numbers from the right.
+    lines = [ln.split(",", 2)[2].rsplit(",", 4) for ln in path.read_text().splitlines() if ln.startswith("stage,")]
+    return [(r[0], float(r[1]), dict(zip(OPS, map(int, r[2:])))) for r in lines]
 
 
 def human(x):
