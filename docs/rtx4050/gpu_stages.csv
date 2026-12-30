@@ -1,0 +1,8 @@
+gpu,NVIDIA GeForce RTX 4050 Laptop GPU,20 SMs
+stage,gpu,sample matrix entry (SHAKE128),11.376,9,9,9
+stage,gpu,sample noise (SHAKE256),3.494,6,7,7
+stage,gpu,NTT,5.976,6,3,6
+stage,gpu,inverse NTT,14.755,0,4,5
+stage,gpu,multiply and add,15.678,9,12,15
+stage,gpu,pack or unpack 12-bit,0.911,6,7,14
+stage,gpu,hashing keys (SHA-3), per block,1.559,10,10,10

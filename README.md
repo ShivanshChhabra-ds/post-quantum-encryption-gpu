@@ -21,8 +21,26 @@ against another program sharing the GPU.
 | No branch or memory index depends on a secret (Valgrind, GCC 13 and Clang 18, -O1 to -O3) | pass |
 | Address and undefined-behaviour sanitizers | pass |
 | GPU build compiles for sm_80, sm_89 and sm_90 | yes |
-| NIST cases and random batches on a real GPU | **not run yet** |
-| GPU speed | **not measured yet** |
+| 180 NIST cases in both memory layouts, and random batches against the CPU, on an RTX 4050 Laptop GPU | pass |
+| No secret-dependent branches in the GPU machine code | **not checked** |
+
+## Speed
+
+ML-KEM-768 on an RTX 4050 Laptop GPU, in operations per second, 65,536 at a time:
+
+| | keygen | encaps | decaps |
+|---|---|---|---|
+| This code, data already on the GPU | 4.57 M | 4.08 M | 3.15 M |
+| This code, including PCIe copies | 1.51 M | 2.00 M | 1.43 M |
+| NVIDIA cuPQC 0.6.1, default settings, data already on the GPU | 2.05 M | 1.72 M | 1.62 M |
+
+![throughput](docs/rtx4050/throughput.png)
+
+The lead is only for large batches. cuPQC puts 128 threads on each operation, so it's faster up to about
+1,000 at a time. For a single key generation it takes 0.10 ms and this code takes 0.62 ms.
+
+These numbers come from one laptop, with cuPQC at its default block size only. `tools/compare_cupqc.sh`
+tries its other block sizes. All the measurements are in [docs/rtx4050](docs/rtx4050/report.md).
 
 ## Run it
 
@@ -67,6 +85,7 @@ else, call `check_ek`; the batch functions don't.
 | `src/gpu.cu` | the CUDA kernels |
 | `reference/mlkem_ref.py` | plain Python version, for reading beside the standard |
 | `tests/`, `bench/`, `examples/` | |
+| `docs/rtx4050/` | measurements |
 | `tools/run_gpu.sh`, `jobs/run_gpu.pbs` | one-command run, and the same for a PBS cluster |
 
 The four JSON files in `tests/vectors` come from NIST's

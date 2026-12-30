@@ -33,7 +33,7 @@ __global__ void decaps_kernel(uint8_t* ss, const uint8_t* ct, const uint8_t* dk,
 }
 
 template <class Keygen, class Encaps, class Decaps>
-void run(mlkem::ParamSet ps, unsigned n) {
+void run(mlkem::ParamSet ps, const char* variant, unsigned n) {
   using mlkem::gpu::Buffer;
   auto bytes = [](const Buffer& b) { return reinterpret_cast<uint8_t*>(b.get()); };
   auto sync = [] { mlkem::gpu::check(cudaDeviceSynchronize(), "kernel"); };
@@ -43,17 +43,17 @@ void run(mlkem::ParamSet ps, unsigned n) {
   auto* work = make_workspace<Keygen>(n);
   auto* entropy = get_entropy<Keygen>(n);
   auto t = bench::time([&] { keygen_kernel<Keygen><<<n, Keygen::BlockDim>>>(bytes(ek), bytes(dk), work, entropy), sync(); });
-  bench::row("cupqc", "default", ps, "keygen", n, t);
+  bench::row("cupqc", variant, ps, "keygen", n, t);
   destroy_workspace(work), release_entropy(entropy);
 
   work = make_workspace<Encaps>(n), entropy = get_entropy<Encaps>(n);
   t = bench::time([&] { encaps_kernel<Encaps><<<n, Encaps::BlockDim>>>(bytes(ct), bytes(ss), bytes(ek), work, entropy), sync(); });
-  bench::row("cupqc", "default", ps, "encaps", n, t);
+  bench::row("cupqc", variant, ps, "encaps", n, t);
   destroy_workspace(work), release_entropy(entropy);
 
   work = make_workspace<Decaps>(n);
   t = bench::time([&] { decaps_kernel<Decaps><<<n, Decaps::BlockDim>>>(bytes(ss2), bytes(ct), bytes(dk), work), sync(); });
-  bench::row("cupqc", "default", ps, "decaps", n, t);
+  bench::row("cupqc", variant, ps, "decaps", n, t);
   destroy_workspace(work);
 
   std::vector<mlkem::u64> a(4 * n), b(4 * n);
@@ -61,22 +61,31 @@ void run(mlkem::ParamSet ps, unsigned n) {
   if (a != b) throw std::runtime_error("cuPQC shared secrets differ");
 }
 
-template <class Set>
-void sweep(mlkem::ParamSet ps, Set, unsigned max_batch) {
-  using K = decltype(Set() + Function<function::Keygen>() + Block());
-  using E = decltype(Set() + Function<function::Encaps>() + Block());
-  using D = decltype(Set() + Function<function::Decaps>() + Block());
+template <unsigned Dim, class Set>
+void sweep(mlkem::ParamSet ps, const char* variant, Set, unsigned max_batch) {
+  using K = decltype(Set() + Function<function::Keygen>() + Block() + BlockDim<Dim>());
+  using E = decltype(Set() + Function<function::Encaps>() + Block() + BlockDim<Dim>());
+  using D = decltype(Set() + Function<function::Decaps>() + Block() + BlockDim<Dim>());
   for (unsigned n : {1, 64, 1024, 4096, 16384, 65536, 262144}) {
-    if (n <= max_batch) run<K, E, D>(ps, n);
+    if (n <= max_batch) run<K, E, D>(ps, variant, n);
   }
+}
+
+// cuPQC lets the caller choose how many threads share one operation. 128 is its default.
+template <class Set>
+void sweep_all(mlkem::ParamSet ps, Set set, unsigned max_batch) {
+  sweep<32>(ps, "32 threads", set, max_batch);
+  sweep<64>(ps, "64 threads", set, max_batch);
+  sweep<128>(ps, "default", set, max_batch);
+  sweep<256>(ps, "256 threads", set, max_batch);
 }
 
 int main(int argc, char** argv) try {
   const unsigned max_batch = argc > 1 ? unsigned(std::stoul(argv[1])) : 65536;
   bench::header();
-  sweep(mlkem::ParamSet::k512, ML_KEM_512(), max_batch);
-  sweep(mlkem::ParamSet::k768, ML_KEM_768(), max_batch);
-  sweep(mlkem::ParamSet::k1024, ML_KEM_1024(), max_batch);
+  sweep_all(mlkem::ParamSet::k512, ML_KEM_512(), max_batch);
+  sweep_all(mlkem::ParamSet::k768, ML_KEM_768(), max_batch);
+  sweep_all(mlkem::ParamSet::k1024, ML_KEM_1024(), max_batch);
 } catch (const std::exception& e) {
   std::cerr << e.what() << '\n';
   return 1;

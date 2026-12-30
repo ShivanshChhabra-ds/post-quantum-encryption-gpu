@@ -72,7 +72,8 @@ This covers the CPU build only. Nobody has checked the GPU machine code this way
 `packed` keeps each key in one piece, the way it arrives over a network. `interleaved` stores word 0 of
 every item, then word 1 of every item, so neighbouring threads read neighbouring addresses. Interleaving
 is the usual advice for GPUs. But here each input word is read only a few times and most of the work is
-hashing in registers, so the difference could be small. `bench_gpu` measures both.
+hashing in registers, so the gain is small: 3 to 12% for ML-KEM-768 at 65,536 items on an RTX 4050 Laptop
+GPU. Below about 1,000 items it makes no clear difference.
 
 ## What the benchmark measures
 
@@ -87,3 +88,12 @@ hashing in registers, so the difference could be small. `bench_gpu` measures bot
 
 On one CPU core, that estimate puts roughly 60 to 75% of ML-KEM-768 in hashing and sampling and most of
 the rest in the NTT.
+
+On the RTX 4050 the picture changes. The same estimate gives multiply-and-add the largest share, 44 to
+47%, against 20 to 32% for sampling the matrix. That's probably too high. The separate stages add up to
+321 ns for a key generation, and the real one takes 219 ns per item in a full batch, so some of what the
+stage kernels measure disappears when the compiler sees the whole operation. Multiply-and-add is still the
+first place to look for more speed.
+
+Copying costs more than computing. With PCIe transfers included, ML-KEM-768 key generation drops from
+4.1 to 1.5 million per second at 65,536 items.
