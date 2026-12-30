@@ -1,4 +1,4 @@
-# mlkem-gpu
+# Post-quantum encryption on NVIDIA GPUs (ML-KEM)
 
 ML-KEM for NVIDIA GPUs, in C++ and CUDA. ML-KEM ([FIPS 203](https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.203.pdf))
 is the NIST standard for agreeing on a secret key in a way that a quantum computer shouldn't be able to
